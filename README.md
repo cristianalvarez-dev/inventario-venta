@@ -21,6 +21,12 @@ App web móvil (PWA) para registrar productos de segunda mano y prepararlos para
 ## Escaparate público
 Cada usuario crea su escaparate en **Mi perfil › Mi escaparate** (nombre, dirección, WhatsApp). Los productos marcados para el escaparate que estén Listos, Publicados o Reservados aparecen solos al guardarlos, en `/tienda/?u=<dirección>`, y cada uno tiene su ficha en `/tienda/p.html?u=<dirección>&id=<id>`. Al venderlos o desmarcarlos desaparecen. Solo se publican datos de venta: nunca coste, precio mínimo, notas ni ubicación en casa.
 
+## Inventario compartido
+En **Mi perfil › Compartir mi inventario** se añade el email de otro usuario autorizado: podrá ver, editar y publicar tus productos, y en su app aparece un selector "Mi inventario / Inventario de…". Cada producto guarda quién lo editó por última vez. Requiere `supabase/esquema-3-compartir.sql`.
+
+## Vistas previas al compartir
+Una GitHub Action (`.github/workflows/fichas.yml`) se ejecuta cada hora, lee los datos públicos del escaparate y genera `tienda/e/<escaparate>.html` y `tienda/f/<escaparate>--<id>.html` con Open Graph (foto, título y precio) y datos estructurados de producto. Hasta que se generan, `404.html` redirige a la versión dinámica. También evita que el proyecto gratuito de Supabase se pause por inactividad.
+
 ## IA compartida
 El administrador puede compartir su configuración de IA (**Ajustes › Compartir esta IA con todos**) para que los demás usuarios usen "Rellenar con IA" sin configurar nada. El uso cuenta en la clave del administrador. Cada usuario puede poner su propia clave si lo prefiere.
 
@@ -39,7 +45,7 @@ El administrador puede compartir su configuración de IA (**Ajustes › Comparti
 
 ## Puesta en marcha del servidor (una vez)
 1. Crea un proyecto en supabase.com (plan Free, región Europa).
-2. SQL Editor › New query › pega `supabase/esquema.sql` › Run. Después, igual con `supabase/esquema-2-escaparate.sql`.
+2. SQL Editor › New query › pega `supabase/esquema.sql` › Run. Después, igual con `supabase/esquema-2-escaparate.sql` y `supabase/esquema-3-compartir.sql`.
 3. Authentication › URL Configuration: Site URL y Redirect URLs = la dirección de la app en GitHub Pages.
 4. Authentication › Sign In / Providers › Email: deja *Confirm email* activado y pon la longitud mínima de contraseña en 10.
 5. Pon la Project URL y la Publishable key en `config.js`.

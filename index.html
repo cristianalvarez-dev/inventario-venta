@@ -40,6 +40,23 @@ button{cursor:pointer}
 .old{color:var(--warn);font-weight:600}
 .toast button{margin-left:12px;background:none;border:0;color:var(--tag);font-weight:700;min-height:32px}
 .hist{font-size:13px;color:var(--mut);margin:4px 0 0}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatches button{width:40px;height:40px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--line)}
+.swatches button[aria-checked=true]{box-shadow:0 0 0 3px var(--act)}
+.photos .p .rot{left:4px;right:auto;top:4px}
+.qual{background:var(--card);border-radius:16px;padding:14px;margin-top:12px}
+.qual .meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}
+.qual .meter i{display:block;height:100%;background:var(--ok)}
+.qual ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--mut)}
+.drop{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.drop .btn{min-height:38px;padding:0 12px}
+.qrbox{max-width:320px;margin:10px auto;background:#fff;padding:12px;border-radius:12px}
+.qrbox svg{width:100%;height:auto;display:block}
+#print{display:none}
+@media print{body>*{display:none!important}#print{display:block!important;color:#000;background:#fff;font-family:Archivo,Inter,sans-serif}
+  #print .lab{width:90mm;border:1px dashed #999;padding:6mm;margin:0 auto;text-align:center;break-inside:avoid}
+  #print .lab h3{font-size:16pt;margin:0 0 3mm;line-height:1.15}#print .lab .pr{font-size:26pt;font-weight:800;margin:0 0 3mm}
+  #print .lab svg{width:45mm;height:45mm}#print .lab p{font-size:9pt;margin:2mm 0 0}}
 .gear.me{font:800 18px Archivo,sans-serif;background:var(--tag);color:var(--tagInk);border-color:var(--tag);border-radius:50%}
 .gate{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 24px) 18px calc(env(safe-area-inset-bottom) + 24px)}
 .gbox{width:min(420px,100%)}
@@ -147,6 +164,7 @@ main{max-width:760px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-i
 <body>
 <header class="top">
   <div class="row"><h1>Mi inventario</h1><button class="gear me" id="meBtn" aria-label="Mi perfil">?</button><button class="gear" id="gear" aria-label="Ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div class="search hide" id="invRow"><select id="invSel" class="sel" aria-label="Inventario"></select></div>
   <div class="search"><input id="q" type="search" placeholder="Buscar por nombre, marca, ubicación…" aria-label="Buscar"></div>
   <div class="chips" id="filters" role="toolbar" aria-label="Filtrar por estado"></div>
   <div class="search" id="sortRow"><select id="fltCat" aria-label="Categoría" class="sel"></select><select id="sortBy" aria-label="Ordenar" class="sel"><option value="upd">Recientes</option><option value="old">Más antiguos publicados</option><option value="pd">Precio ↓</option><option value="pa">Precio ↑</option><option value="az">A–Z</option></select></div>
@@ -169,6 +187,7 @@ main{max-width:760px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-i
   <form class="sh-body" id="form" novalidate>
     <div class="f"><label>Fotos <span class="hint">(toca una para hacerla portada)</span></label>
       <div class="photos" id="ePh"><label class="pick">+ Añadir<br>fotos<input type="file" id="eFile" accept="image/*" multiple></label></div>
+      <p class="hint" id="phTip">Consejo: primera foto con el objeto entero y centrado, con luz natural y fondo liso. Añade varios ángulos, detalles y, si los hay, defectos (hasta 20 fotos).</p>
     </div>
     <div class="ai"><p id="aiMsg">Rellena título, descripción, categoría y un precio orientativo a partir de las fotos.</p><button type="button" class="btn tag" id="aiBtn">Rellenar con IA</button></div>
     <div class="f"><label for="fTitle">Título *</label><input id="fTitle" maxlength="80" placeholder="Ej.: Sofá 3 plazas gris IKEA Kivik"><span class="hint" id="tLen">0/80 · Wallapop corta a 50</span></div>
@@ -258,10 +277,18 @@ main{max-width:760px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-i
       <div class="f"><label for="escCity">Ciudad</label><input id="escCity" maxlength="60"></div>
       <div class="f"><label for="escWa">WhatsApp</label><input id="escWa" inputmode="tel" placeholder="34600111222"></div>
     </div>
+    <div class="f"><label for="escInfo">Envío y pago</label><textarea id="escInfo" maxlength="400" style="min-height:70px" placeholder="Ej.: Entrego en mano en Ourense. Envío por Correos a toda España. Pago por Bizum o en efectivo."></textarea></div>
+    <div class="f"><label>Color del escaparate</label><div class="swatches" id="escAcc" role="radiogroup" aria-label="Color del escaparate"></div></div>
     <div class="f"><label for="escMail">Email de contacto (opcional)</label><input id="escMail" type="email" maxlength="120"></div>
     <p class="hint">Lo que pongas aquí es público.</p>
-    <div class="actions" style="margin-top:0"><button class="btn pri" id="escSave">Guardar escaparate</button><button class="btn hide" id="escCopy">Copiar enlace</button><a class="btn hide" id="escOpen" target="_blank" rel="noopener">Ver</a></div>
+    <div class="actions" style="margin-top:0"><button class="btn pri" id="escSave">Guardar escaparate</button><button class="btn hide" id="escCopy">Copiar enlace</button><a class="btn hide" id="escOpen" target="_blank" rel="noopener">Ver</a><button class="btn hide" id="escQr">Código QR</button></div>
     <p class="hint" id="escMsg"></p>
+    <div class="sec">Compartir mi inventario</div>
+    <p class="hint">Quien añadas podrá ver y editar tus productos y publicarlos en tu escaparate. Tiene que estar autorizado y tener cuenta.</p>
+    <ul class="acc" id="shOut"></ul>
+    <form id="shAdd" class="search" style="margin:0" novalidate><input id="shMail" type="email" placeholder="email de la persona" aria-label="Email con quien compartir"><button class="btn pri" type="submit">Compartir</button></form>
+    <p class="hint" id="shMsg"></p>
+    <div id="shInBox" class="hide"><div class="sec">Compartidos conmigo</div><ul class="acc" id="shIn"></ul></div>
     <div class="sec">Cambiar contraseña</div>
     <div class="two">
       <div class="f"><label for="pNp">Nueva contraseña</label><input id="pNp" type="password" autocomplete="new-password"></div>
@@ -316,10 +343,16 @@ main{max-width:760px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-i
   </div>
 </div>
 
+<div class="sheet hide" id="qrS" role="dialog" aria-modal="true" aria-labelledby="qrT">
+  <div class="sh-top"><button class="btn" id="qrX">Cerrar</button><h2 id="qrT">Código QR</h2><button class="btn pri" id="qrPrint">Imprimir</button></div>
+  <div class="sh-body" style="text-align:center"><div id="qrBox" class="qrbox"></div><p class="hint" id="qrCap"></p><div class="actions"><button class="btn" id="qrDl">Descargar imagen</button></div></div>
+</div>
+<div id="print" aria-hidden="true"></div>
 <div class="toast hide" id="toast" role="status"></div>
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
+<script src="vendor/qrcode-2.0.4.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

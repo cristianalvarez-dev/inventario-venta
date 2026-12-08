@@ -1,0 +1,44 @@
+name: Vistas previas del escaparate
+
+# Cada hora genera las páginas con foto, título y precio que ven WhatsApp y las redes al compartir un enlace.
+# Además mantiene activo el proyecto gratuito de Supabase (evita la pausa por inactividad).
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: fichas
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generar páginas
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: node .github/scripts/fichas.mjs
+      - name: Guardar cambios
+        id: commit
+        run: |
+          git add -A tienda/f tienda/e
+          if git diff --cached --quiet; then echo "cambios=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vistas previas del escaparate"
+          git push
+          echo "cambios=si" >> "$GITHUB_OUTPUT"
+      - name: Publicar en GitHub Pages
+        if: steps.commit.outputs.cambios == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
