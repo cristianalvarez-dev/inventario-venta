@@ -18,6 +18,6 @@ RELLENAR CON IA
 - "Ver modelos" lista los disponibles y "Probar" comprueba la conexión. El modelo debe aceptar imágenes.
 
 ESCAPARATE PÚBLICO
-- Ajustes > Escaparate público: nombre, WhatsApp, usuario/repositorio de GitHub y un token fine-grained (solo este repositorio, Contents: Read and write).
-- En cada producto marca "Mostrar en mi escaparate" (y pega los enlaces de sus anuncios).
-- Resumen > Publicar ahora. La web queda en https://USUARIO.github.io/REPOSITORIO/tienda/ y cada producto tiene su enlace.
+- Mi perfil (tu inicial, arriba) > Mi escaparate: nombre, dirección y WhatsApp > Guardar escaparate.
+- En cada producto deja marcada "Mostrar en mi escaparate público" y ponlo en Listo, Publicado o Reservado: aparece solo al guardar.
+- Copia el enlace del escaparate o de cada producto desde la propia app.

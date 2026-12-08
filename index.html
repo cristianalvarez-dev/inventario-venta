@@ -232,22 +232,9 @@ main{max-width:760px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-i
     <div class="f"><label for="sModel">Modelo (debe aceptar imágenes)</label><input id="sModel" list="sModels" autocomplete="off"><datalist id="sModels"></datalist></div>
     <div class="actions" style="margin-top:0"><button class="btn" id="sList">Ver modelos</button><button class="btn" id="sTest">Probar</button><button class="btn danger" id="sDelKey">Borrar clave</button></div>
     <p class="hint" id="sMsg"></p>
+    <div id="sShareBox" class="hide"><p class="hint">Como administrador puedes compartir esta configuración: los demás usuarios podrán usar "Rellenar con IA" sin poner ninguna clave (el uso cuenta en tu clave).</p><div class="actions" style="margin-top:0"><button class="btn tag" id="sShare">Compartir esta IA con todos</button><button class="btn" id="sUnshare">Dejar de compartir</button></div><p class="hint" id="sShareMsg"></p></div>
 
-    <div class="sec">Escaparate público</div>
-    <p class="hint">Una web con tus productos y un enlace por ficha para compartir, alojada gratis en tu repositorio de GitHub. Solo se publican los productos marcados para el escaparate que estén listos, publicados o reservados. Nunca se publican coste, precio mínimo, notas ni dónde lo guardas.</p>
-    <div class="f"><label for="shName">Nombre del escaparate</label><input id="shName" placeholder="Ej.: El trastero de Cristian"></div>
-    <div class="f"><label for="shDesc">Descripción corta</label><input id="shDesc" placeholder="Muebles y objetos en buen estado"></div>
-    <div class="two">
-      <div class="f"><label for="shCity">Ciudad</label><input id="shCity" placeholder="A Coruña"></div>
-      <div class="f"><label for="shWa">WhatsApp</label><input id="shWa" inputmode="tel" placeholder="34600111222"></div>
-    </div>
-    <div class="f"><label for="shMail">Email de contacto (opcional)</label><input id="shMail" type="email"></div>
-    <div class="two">
-      <div class="f"><label for="ghOwner">Usuario de GitHub</label><input id="ghOwner" autocomplete="off" autocapitalize="off"></div>
-      <div class="f"><label for="ghRepo">Repositorio</label><input id="ghRepo" autocomplete="off" autocapitalize="off"></div>
-    </div>
-    <div class="f"><label for="ghToken">Token de GitHub</label><input id="ghToken" type="password" autocomplete="off"><span class="hint">Créalo en github.com › Settings › Developer settings › Fine-grained tokens: solo este repositorio, permiso <b>Contents: Read and write</b>. Se guarda en tu cuenta privada.</span></div>
-    <p class="hint" id="shMsg"></p>
+
 
     <div class="sec">Copia de seguridad</div>
     <p class="hint">Tu inventario está en tu cuenta, pero el plan gratuito no guarda copias automáticas. Descarga una copia de vez en cuando: incluye fotos y se puede volver a importar.</p>
@@ -262,6 +249,19 @@ main{max-width:760px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-i
     <div class="f"><label for="pName">Nombre</label><input id="pName" maxlength="80" autocomplete="name"></div>
     <div class="f"><label for="pMail">Email</label><input id="pMail" readonly></div>
     <p class="okm" id="pMsg"></p>
+    <div class="sec">Mi escaparate</div>
+    <p class="hint">Tu página pública con los productos que marques para el escaparate. Se actualiza sola al guardar cada producto.</p>
+    <div class="f"><label for="escName">Nombre del escaparate</label><input id="escName" maxlength="80" placeholder="Ej.: Las cosas de Manuel"></div>
+    <div class="f"><label for="escSlug">Dirección</label><input id="escSlug" maxlength="40" autocapitalize="off" spellcheck="false"><span class="hint" id="escUrlHint"></span></div>
+    <div class="f"><label for="escDesc">Descripción corta</label><input id="escDesc" maxlength="200" placeholder="Muebles y objetos en buen estado"></div>
+    <div class="two">
+      <div class="f"><label for="escCity">Ciudad</label><input id="escCity" maxlength="60"></div>
+      <div class="f"><label for="escWa">WhatsApp</label><input id="escWa" inputmode="tel" placeholder="34600111222"></div>
+    </div>
+    <div class="f"><label for="escMail">Email de contacto (opcional)</label><input id="escMail" type="email" maxlength="120"></div>
+    <p class="hint">Lo que pongas aquí es público.</p>
+    <div class="actions" style="margin-top:0"><button class="btn pri" id="escSave">Guardar escaparate</button><button class="btn hide" id="escCopy">Copiar enlace</button><a class="btn hide" id="escOpen" target="_blank" rel="noopener">Ver</a></div>
+    <p class="hint" id="escMsg"></p>
     <div class="sec">Cambiar contraseña</div>
     <div class="two">
       <div class="f"><label for="pNp">Nueva contraseña</label><input id="pNp" type="password" autocomplete="new-password"></div>

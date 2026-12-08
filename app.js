@@ -11,8 +11,8 @@ const PLATS=['Wallapop','Vinted','eBay','Milanuncios','Facebook Marketplace','To
 const URLS={'Wallapop':'https://es.wallapop.com/app/catalog/upload','Vinted':'https://www.vinted.es/items/new','Facebook Marketplace':'https://www.facebook.com/marketplace/create/item','eBay':'https://www.ebay.es/sl/sell','Milanuncios':'https://www.milanuncios.com/'};
 const LK='inv-venta-v1';
 const lsRaw={get:k=>{try{return localStorage.getItem(LK+'-'+k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(LK+'-'+k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(LK+'-'+k)}catch(e){}}};
-const SYNC=/^(ai-|sh-|gh-|shop-|zone$)/;
-let prof={nombre:'',ajustes:{}},profT=null;
+const SYNC=/^(ai-|zone$)/;
+let prof={nombre:'',ajustes:{}},profT=null,G={},escRow=null;
 const ls={get:k=>SYNC.test(k)?String(prof.ajustes[k]??''):lsRaw.get(k),set:(k,v)=>{if(!SYNC.test(k))return lsRaw.set(k,v);v=String(v??'');if(prof.ajustes[k]===v)return;prof.ajustes[k]=v;saveProf()},del:k=>{if(!SYNC.test(k))return lsRaw.del(k);delete prof.ajustes[k];saveProf()}};
 function saveProf(){clearTimeout(profT);profT=setTimeout(async()=>{if(!me)return;const r=await sb.from('perfiles').upsert({id:me.id,nombre:prof.nombre||null,ajustes:prof.ajustes,actualizado:new Date().toISOString()});if(r.error)toast('No se pudieron guardar los ajustes: '+r.error.message)},500)}
 const fill=(id,arr)=>{$(id).innerHTML=arr.map(a=>Array.isArray(a)?`<option value="${a[0]}">${esc(a[1])}</option>`:`<option>${esc(a)}</option>`).join('')};
@@ -74,9 +74,9 @@ function backupHint(){if($('#banner').dataset.fixed==='1')return;const last=+ls.
 async function checkOld(){if(lsRaw.get('migrado-'+me.id))return;const o=await oldAll();if(!o.length)return;banner(`Hay ${o.length} productos guardados solo en este dispositivo (versión anterior sin cuenta). `,'Subirlos a mi cuenta',migrateOld,true)}
 async function migrateOld(){const o=await oldAll();let n=0;try{for(const it of o){for(const pid of it.photos||[]){const b=await oldPhoto(pid);if(b)await putPhoto(pid,b)}if(!items.some(x=>x.id===it.id)){await putItem(it);n++}banner(`Subiendo… ${n}/${o.length}`,null,null,true)}lsRaw.set('migrado-'+me.id,'1');$('#banner').dataset.fixed='';await refresh();banner(`Listo: ${n} productos subidos a tu cuenta. Los datos del dispositivo se conservan como copia.`,null,null,false);setTimeout(()=>$('#banner').classList.add('hide'),8000)}catch(e){banner('Error al subir: '+(e.message||e)+'. ','Reintentar',migrateOld,true)}}
 
-async function put(it){it.updated=Date.now();markDirty();await putItem(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.unshift(it);else items[i]=it;items.sort((a,b)=>(b.updated||0)-(a.updated||0));render()}
-async function del(it){await delItem(it.id);markDirty();items=items.filter(x=>x.id!==it.id);render();let undone=false;
-  toast('Producto eliminado','Deshacer',async()=>{undone=true;await putItem(it);items.unshift(it);render()},6000);
+async function put(it){it.updated=Date.now();await putItem(it);const i=items.findIndex(x=>x.id===it.id);if(i<0)items.unshift(it);else items[i]=it;items.sort((a,b)=>(b.updated||0)-(a.updated||0));render();syncPub(it)}
+async function del(it){await delItem(it.id);items=items.filter(x=>x.id!==it.id);render();let undone=false;syncPub(it,true);
+  toast('Producto eliminado','Deshacer',async()=>{undone=true;await putItem(it);items.unshift(it);render();syncPub(it)},6000);
   setTimeout(async()=>{if(undone)return;for(const p of it.photos||[]){await delPhoto(p).catch(()=>{});const u=urls.get(p);if(u){URL.revokeObjectURL(u);urls.delete(p)}}},6500)}
 
 /* ---------- sesión ---------- */
@@ -105,7 +105,7 @@ document.querySelectorAll('[data-logout]').forEach(b=>b.addEventListener('click'
 async function logout(scope){try{await sb.auth.signOut(scope?{scope}:undefined)}catch(e){}onSignedOut()}
 function onSignedOut(){
   if(chan){sb.removeChannel(chan);chan=null}
-  me=null;isAdmin=false;items=[];ready=false;cur=null;prof={nombre:'',ajustes:{}};
+  me=null;isAdmin=false;items=[];ready=false;cur=null;prof={nombre:'',ajustes:{}};G={};escRow=null;
   urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();cacheClear();
   ['#edit','#det','#set','#prof'].forEach(x=>$(x).classList.add('hide'));$('#banner').classList.add('hide');
   $('#list').innerHTML='';setMode('in');gate('gIn');
@@ -120,6 +120,8 @@ async function onSignedIn(user){
     prof={nombre:(p&&p.nombre)||'',ajustes:(p&&p.ajustes)||{}};
     if(!p)await sb.from('perfiles').upsert({id:me.id});
     importLocalSettings();avatar();
+    const g=await sb.from('config').select('ajustes').eq('id',1).maybeSingle();G=(g.data&&g.data.ajustes)||{};
+    await loadEsc();
     gate(recov?'gNew':null);
     await load();subscribe();
     if(!prof.nombre)setTimeout(()=>toast('Completa tu perfil: toca tu inicial arriba'),1200);
@@ -139,6 +141,7 @@ setInterval(()=>{if(me&&lsRaw.get('idle')==='1'&&Date.now()-lastAct>30*60e3){log
 /* ---------- perfil ---------- */
 function openProf(){
   $('#pName').value=prof.nombre;$('#pMail').value=me.email;$('#pIdle').checked=lsRaw.get('idle')==='1';$('#pNp').value='';$('#pNp2').value='';$('#pMsg').textContent='';$('#pPwMsg').textContent='';
+  fillEsc();
   $('#pAdmin').classList.toggle('hide',!isAdmin);if(isAdmin)loadAcc();
   $('#prof').classList.remove('hide');$('#prof').scrollTop=0;
 }
@@ -234,8 +237,9 @@ $('#eDel').addEventListener('click',async()=>{
 
 /* ---------- IA (API de Anthropic) ---------- */
 const b64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(b)});
-const prov=()=>PROV[ls.get('ai-prov')]?ls.get('ai-prov'):'gemini';
-const aiCfg=(p=prov())=>({p,key:ls.get('ai-key-'+p),model:ls.get('ai-model-'+p)||PROV[p].model,base:(p==='custom'?ls.get('ai-base-custom'):PROV[p].base||'').replace(/\/+$/,'')});
+const gv=k=>String(G[k]??'');
+const prov=()=>{const p=ls.get('ai-prov')||(ls.get('ai-key-'+gv('ai-prov'))?'':gv('ai-prov'));return PROV[p]?p:PROV[gv('ai-prov')]?gv('ai-prov'):'gemini'};
+const aiCfg=(p=prov())=>{const own=!!ls.get('ai-key-'+p)||(p==='custom'&&!!ls.get('ai-base-custom'));const src=own||gv('ai-prov')!==p?ls.get:gv;return {p,shared:!own&&gv('ai-prov')===p,key:src('ai-key-'+p),model:src('ai-model-'+p)||PROV[p].model,base:(p==='custom'?src('ai-base-custom'):PROV[p].base||'').replace(/\/+$/,'')}};
 const aiReady=()=>{const c=aiCfg();return c.p==='custom'?!!(c.base&&c.model):!!c.key};
 async function jfetch(url,opt){const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status,message:(j.error&&(j.error.message||j.error))||j.message||('Error '+r.status)};return j}
 async function callAI(prompt,imgs,maxTokens,cfg){
@@ -292,15 +296,15 @@ $('#aiBtn').addEventListener('click',async()=>{
 
 /* ---------- ajustes y copias ---------- */
 fill('#sProv',Object.entries(PROV).map(([k,v])=>[k,v.n]));
-const ghDef=()=>{const h=location.hostname;return h.endsWith('.github.io')?{o:h.split('.')[0],r:location.pathname.split('/')[1]||''}:{o:'',r:''}};
-const SH=[['shName','sh-name'],['shDesc','sh-desc'],['shCity','sh-city'],['shWa','sh-wa'],['shMail','sh-mail'],['ghOwner','gh-owner'],['ghRepo','gh-repo'],['ghToken','gh-token']];
-function provUI(p){const c=aiCfg(p);$('#sProvInfo').textContent=PROV[p].info;$('#sBaseF').classList.toggle('hide',p!=='custom');$('#sBase').value=ls.get('ai-base-custom');$('#sKey').value=c.key;$('#sKey').placeholder=p==='custom'?'Opcional':'Pega aquí la clave';$('#sModel').value=c.model;$('#sModels').innerHTML='';$('#sMsg').textContent=''}
-function openSet(){$('#sProv').value=prov();provUI(prov());const d=ghDef();SH.forEach(([id,k])=>{$('#'+id).value=ls.get(k)||(id==='ghOwner'?d.o:id==='ghRepo'?d.r:'')});$('#shMsg').textContent='';$('#bMsg').textContent='';$('#set').classList.remove('hide')}
+function provUI(p){const c=aiCfg(p);$('#sProvInfo').textContent=PROV[p].info+(c.shared?' · Ahora usas la IA compartida por el administrador; si pones tu propia clave, se usará la tuya.':'');$('#sBaseF').classList.toggle('hide',p!=='custom');$('#sBase').value=ls.get('ai-base-custom');$('#sKey').value=c.shared?'':c.key;$('#sKey').placeholder=p==='custom'?'Opcional':'Pega aquí la clave';$('#sModel').value=c.model;$('#sModels').innerHTML='';$('#sMsg').textContent=''}
+function openSet(){$('#sProv').value=prov();provUI(prov());$('#sShareBox').classList.toggle('hide',!isAdmin);$('#sShareMsg').textContent=isAdmin&&gv('ai-prov')?'Compartiendo ahora: '+PROV[gv('ai-prov')].n.split(' (')[0]+' · '+gv('ai-model-'+gv('ai-prov')):'';$('#bMsg').textContent='';$('#set').classList.remove('hide')}
 function storeAI(){const p=$('#sProv').value;ls.set('ai-prov',p);const k=$('#sKey').value.trim();if(k)ls.set('ai-key-'+p,k);ls.set('ai-model-'+p,$('#sModel').value.trim());if(p==='custom')ls.set('ai-base-custom',$('#sBase').value.trim());return aiCfg(p)}
 $('#sProv').addEventListener('change',e=>provUI(e.target.value));
 $('#gear').addEventListener('click',openSet);
 $('#sX').addEventListener('click',()=>$('#set').classList.add('hide'));
-$('#sSave').addEventListener('click',()=>{storeAI();SH.forEach(([id,k])=>ls.set(k,$('#'+id).value.trim().replace(id==='shWa'?/[^0-9]/g:/^$/,'')));$('#set').classList.add('hide');toast('Ajustes guardados');if(!$('#edit').classList.contains('hide'))$('#aiMsg').textContent=aiReady()?'Listo: pulsa Rellenar con IA.':'Falta la clave del servicio de IA.';if(!$('#vStats').classList.contains('hide'))stats()});
+$('#sSave').addEventListener('click',()=>{storeAI();$('#set').classList.add('hide');toast('Ajustes guardados');if(!$('#edit').classList.contains('hide'))$('#aiMsg').textContent=aiReady()?'Listo: pulsa Rellenar con IA.':'Falta la clave del servicio de IA.';if(!$('#vStats').classList.contains('hide'))stats()});
+async function shareAI(on){try{const c=storeAI();const a=on?{'ai-prov':c.p,['ai-key-'+c.p]:c.key,['ai-model-'+c.p]:c.model}:{};if(on&&c.p==='custom')a['ai-base-custom']=c.base;if(on&&c.p!=='custom'&&!c.key){$('#sShareMsg').textContent='Primero pon tu clave.';return}chk(await sb.from('config').update({ajustes:a,actualizado:new Date().toISOString()}).eq('id',1));G=a;$('#sShareMsg').textContent=on?'Compartida: los demás usuarios ya pueden usar la IA.':'Ya no se comparte.'}catch(er){$('#sShareMsg').textContent='Error: '+(er.message||er)}}
+$('#sShare').addEventListener('click',()=>shareAI(true));$('#sUnshare').addEventListener('click',()=>shareAI(false));
 $('#sDelKey').addEventListener('click',()=>{const p=$('#sProv').value;ls.del('ai-key-'+p);$('#sKey').value='';$('#sMsg').textContent='Clave borrada de este dispositivo.'});
 $('#sTest').addEventListener('click',async()=>{const c=storeAI();if(c.p!=='custom'&&!c.key){$('#sMsg').textContent='Escribe la clave primero.';return}$('#sMsg').textContent='Probando…';try{await callAI('Responde solo: OK',[],50,c);$('#sMsg').textContent='Conexión correcta con '+c.model+'.'}catch(er){$('#sMsg').textContent='Fallo: '+(er.message||'error de red (¿el servicio permite llamadas desde el navegador?)')}});
 $('#sList').addEventListener('click',async()=>{const c=storeAI();if(c.p!=='custom'&&!c.key){$('#sMsg').textContent='Escribe la clave primero.';return}$('#sMsg').textContent='Cargando modelos…';try{const ms=await listModels(c);$('#sModels').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('');$('#sMsg').textContent=ms.length?`${ms.length} modelos disponibles: toca el campo Modelo para elegir. Usa uno que acepte imágenes.`:'No se encontraron modelos.'}catch(er){$('#sMsg').textContent='Fallo: '+(er.message||'error de red')}});
@@ -321,68 +325,57 @@ $('#bImp').addEventListener('change',async e=>{
   catch(er){$('#bMsg').textContent='Archivo no válido.'}
 });
 
-/* ---------- escaparate ---------- */
+/* ---------- escaparate (Supabase, público) ---------- */
 const eligible=i=>!!i.pub&&['listo','publicado','reservado'].includes(i.status);
-function gh(){const d=ghDef();return {o:ls.get('gh-owner')||d.o,r:ls.get('gh-repo')||d.r,t:ls.get('gh-token')}}
-function pubBase(){const g=gh();return g.o&&g.r?`https://${g.o.toLowerCase()}.github.io/${g.r}/tienda/`:''}
-const itemUrl=i=>pubBase()?pubBase()+'p/'+encodeURIComponent(i.id)+'.html':'';
-const markDirty=()=>ls.set('shop-dirty','1');
+const appBase=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+const shopUrl=()=>escRow?appBase()+'tienda/?u='+encodeURIComponent(escRow.slug):'';
+const itemUrl=i=>escRow?appBase()+'tienda/p.html?u='+encodeURIComponent(escRow.slug)+'&id='+encodeURIComponent(i.id):'';
+const pubPath=pid=>me.id+'/'+pid+'.jpg';
+const slugify=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const LNK={wallapop:'Wallapop',vinted:'Vinted',ebay:'eBay',milanuncios:'Milanuncios',facebook:'Facebook Marketplace',todocoleccion:'Todocolección',shopify:'Tienda online'};
 function parseLinks(t){return String(t||'').split(/\s+/).filter(u=>/^https:\/\/[^\s"'<>]+$/.test(u)).slice(0,6).map(u=>{let h='';try{h=new URL(u).hostname.replace(/^www\./,'')}catch(e){}const k=Object.keys(LNK).find(k=>h.includes(k));return {n:k?LNK[k]:h,u}})}
-function shopInfo(){return {name:ls.get('sh-name'),desc:ls.get('sh-desc'),city:ls.get('sh-city'),whatsapp:ls.get('sh-wa'),email:ls.get('sh-mail')}}
-function pubItem(i){return {id:i.id,ref:ref(i),title:i.title,cat:i.cat,cond:i.cond,brand:i.brand||'',color:i.color||'',price:i.price,desc:i.desc||'',dims:i.dims||'',weight:i.weight,size:i.size||'',ship:i.ship,zone:i.zone||'',pkg:i.pkg||'',status:i.status,photos:(i.photos||[]).map(p=>'img/'+p+'.jpg'),links:parseLinks(i.links),updated:i.updated}}
-function pageHtml(p,shop,base){
-  const e=esc,url=base+'p/'+encodeURIComponent(p.id)+'.html',img=p.photos[0]?base+p.photos[0]:'';
-  const short=(p.desc||[p.cond,p.cat].join(' · ')).replace(/\s+/g,' ').slice(0,180);
-  const shipT={ambas:'Envío o recogida en mano',envio:'Solo envío',recogida:'Solo recogida en mano'}[p.ship]||'';
-  const facts=[['Estado',p.cond],['Categoría',p.cat],['Marca / modelo',p.brand],['Color / material',p.color],['Talla',p.size],['Medidas',p.dims&&p.dims+' cm'],['Peso',p.weight&&p.weight+' kg'],['Entrega',shipT+(p.zone&&p.ship!=='envio'?' · '+p.zone:'')],['Referencia','#'+p.ref]].filter(x=>x[1]);
-  const wa=shop.whatsapp?`https://wa.me/${e(shop.whatsapp)}?text=${encodeURIComponent(`Hola, me interesa "${p.title}" (ref. #${p.ref}) ${url}`)}`:'';
-  return `<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${e(p.title)} · ${e(eur(p.price))}</title>
-<meta name="description" content="${e(short)}">
-<meta property="og:type" content="product"><meta property="og:title" content="${e(p.title)} · ${e(eur(p.price))}"><meta property="og:description" content="${e(short)}"><meta property="og:url" content="${e(url)}">${img?`<meta property="og:image" content="${e(img)}"><meta name="twitter:card" content="summary_large_image">`:''}
-<link rel="icon" href="../../icon-192.png"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="../estilo.css">
-<style>.top{padding:16px 0}.top a{text-decoration:none;font-weight:600}.item{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(18px,4vw,48px);padding-bottom:110px}@media(max-width:760px){.item{grid-template-columns:minmax(0,1fr)}}.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:20px}.gal img{flex:none;width:100%;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:center;border-radius:20px;background:var(--line)}.info h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:6px 0 14px}.info .tagp{font-size:30px;padding:12px 18px 12px 30px}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:22px 0;font-size:15px}dt{color:var(--mut)}dd{margin:0}.desc{white-space:pre-wrap;font-size:17px}.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.contact{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}.contact .btn{flex:1;max-width:320px}.n{font-size:13px;margin-top:8px}</style>
-</head><body>
-<nav class="wrap top"><a href="../">← ${e(shop.name||'Ver todo el escaparate')}</a></nav>
-<main class="wrap item">
-<div class="gal">${p.photos.map((x,k)=>`<img src="../${e(x)}" alt="${e(p.title)} – foto ${k+1}"${k?' loading="lazy"':''}>`).join('')}</div>
-<div class="info">${p.status==='reservado'?'<span class="badge">Reservado</span>':''}
-<h1>${e(p.title)}</h1><span class="tagp">${e(eur(p.price))}</span>
-${p.photos.length>1?`<p class="mut n">${p.photos.length} fotos · desliza para verlas</p>`:''}
-<dl>${facts.map(([k,v])=>`<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>
-${p.desc?`<p class="desc">${e(p.desc)}</p>`:''}
-${p.links.length?`<p class="mut n">También anunciado en:</p><div class="links">${p.links.map(l=>`<a class="btn" href="${e(l.u)}" target="_blank" rel="noopener nofollow">${e(l.n)}</a>`).join('')}</div>`:''}
-</div></main>
-<div class="contact">${wa?`<a class="btn wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>`:''}${shop.email?`<a class="btn" href="mailto:${e(shop.email)}?subject=${encodeURIComponent(p.title+' (ref. #'+p.ref+')')}">Email</a>`:''}<button class="btn tag" id="sh">Compartir</button></div>
-<script>document.getElementById('sh').onclick=async()=>{const u=location.href;try{if(navigator.share)await navigator.share({title:document.title,url:u});else{await navigator.clipboard.writeText(u);document.getElementById('sh').textContent='Enlace copiado'}}catch(e){}}<\/script>
-</body></html>`;
+function pubItem(i){return {id:i.id,ref:ref(i),title:i.title,cat:i.cat,cond:i.cond,brand:i.brand||'',color:i.color||'',price:i.price,desc:i.desc||'',dims:i.dims||'',weight:i.weight,size:i.size||'',ship:i.ship,zone:i.zone||'',pkg:i.pkg||'',status:i.status,photos:[...(i.photos||[])],links:parseLinks(i.links),updated:i.updated}}
+async function loadEsc(){const r=await sb.from('escaparates').select('*').eq('owner',me.id).maybeSingle();escRow=r.error?null:r.data}
+async function syncPub(it,removed){
+  if(!escRow||!me)return;
+  try{
+    const r=await sb.from('publicados').select('data').eq('owner',me.id).eq('id',it.id).maybeSingle();
+    const have=new Set((r.data&&r.data.data&&r.data.data.photos)||[]);
+    if(!removed&&eligible(it)){
+      for(const pid of it.photos||[])if(!have.has(pid)){const b=await getPhoto(pid);if(b){const u=await sb.storage.from('publico').upload(pubPath(pid),b,{contentType:'image/jpeg',upsert:true});if(u.error)throw u.error}}
+      const gone=[...have].filter(p=>!(it.photos||[]).includes(p));if(gone.length)await sb.storage.from('publico').remove(gone.map(pubPath));
+      chk(await sb.from('publicados').upsert({owner:me.id,id:it.id,data:pubItem(it),actualizado:new Date().toISOString()}));
+    }else if(r.data){
+      if(have.size)await sb.storage.from('publico').remove([...have].map(pubPath));
+      chk(await sb.from('publicados').delete().eq('owner',me.id).eq('id',it.id));
+    }
+  }catch(e){toast('No se pudo actualizar el escaparate: '+(e.message||e),'Reintentar',()=>syncPub(it,removed),6000)}
 }
-async function publishShop(msg){
-  const g=gh();if(!g.o||!g.r||!g.t)throw new Error('Configura usuario, repositorio y token de GitHub en Ajustes.');
-  const api=(path,opt)=>jfetch('https://api.github.com/repos/'+encodeURIComponent(g.o)+'/'+encodeURIComponent(g.r)+path,Object.assign({},opt,{headers:Object.assign({accept:'application/vnd.github+json',authorization:'Bearer '+g.t,'x-github-api-version':'2022-11-28'},opt&&opt.body?{'content-type':'application/json'}:{})}));
-  const post=(path,body,method)=>api(path,{method:method||'POST',body:JSON.stringify(body)});
-  msg('Conectando con GitHub…');
-  const repo=await api('');const br=repo.default_branch||'main';
-  const ref_=await api('/git/ref/heads/'+br);const head=ref_.object.sha;
-  const com=await api('/git/commits/'+head);
-  const tr=await api('/git/trees/'+com.tree.sha+'?recursive=1');
-  const have=new Set((tr.tree||[]).filter(x=>x.type==='blob').map(x=>x.path));
-  const pub=items.filter(eligible),shop=shopInfo(),base=pubBase(),entries=[],keep=new Set();
-  let n=0,tot=pub.reduce((a,i)=>a+(i.photos||[]).filter(pid=>!have.has('tienda/img/'+pid+'.jpg')).length,0);
-  for(const it of pub){
-    for(const pid of it.photos||[]){const path='tienda/img/'+pid+'.jpg';keep.add(path);if(have.has(path))continue;const b=await getPhoto(pid);if(!b)continue;msg(`Subiendo fotos ${++n}/${tot}…`);const bl=await post('/git/blobs',{content:await b64(b),encoding:'base64'});entries.push({path,mode:'100644',type:'blob',sha:bl.sha})}
-    const p=pubItem(it);p.photos=p.photos.filter(x=>keep.has('tienda/'+x));const path='tienda/p/'+it.id+'.html';keep.add(path);entries.push({path,mode:'100644',type:'blob',content:pageHtml(p,shop,base)});
-  }
-  entries.push({path:'tienda/data/catalogo.json',mode:'100644',type:'blob',content:JSON.stringify({shop,updated:Date.now(),items:pub.map(it=>{const p=pubItem(it);p.photos=p.photos.filter(x=>keep.has('tienda/'+x));return p})},null,1)});
-  for(const path of have)if((path.startsWith('tienda/img/')||path.startsWith('tienda/p/'))&&!keep.has(path))entries.push({path,mode:'100644',type:'blob',sha:null});
-  msg('Guardando cambios…');
-  const nt=await post('/git/trees',{base_tree:com.tree.sha,tree:entries});
-  if(nt.sha!==com.tree.sha){const nc=await post('/git/commits',{message:`Escaparate: ${pub.length} productos`,tree:nt.sha,parents:[head]});await post('/git/refs/heads/'+br,{sha:nc.sha},'PATCH')}
-  ls.set('shop-dirty','0');ls.set('shop-pub',String(Date.now()));
-  return pub.length;
+async function syncAll(msg){
+  if(!escRow)return;let n=0;
+  for(const it of items){await syncPub(it);if(msg)msg(`Actualizando escaparate… ${++n}/${items.length}`)}
+  const r=await sb.from('publicados').select('id').eq('owner',me.id);
+  for(const row of (r.data||[]))if(!items.some(i=>i.id===row.id))await syncPub({id:row.id},true);
 }
+function fillEsc(){
+  const e=escRow||{};$('#escName').value=e.nombre||(prof.nombre?'Las cosas de '+prof.nombre.split(' ')[0]:'');$('#escSlug').value=e.slug||slugify(prof.nombre||String(me.email).split('@')[0]);$('#escDesc').value=e.descripcion||'';$('#escCity').value=e.ciudad||'';$('#escWa').value=e.whatsapp||'';$('#escMail').value=e.email||'';
+  escHint();$('#escCopy').classList.toggle('hide',!escRow);$('#escOpen').classList.toggle('hide',!escRow);if(escRow)$('#escOpen').href=shopUrl();$('#escMsg').textContent='';
+}
+function escHint(){$('#escUrlHint').textContent=appBase()+'tienda/?u='+(slugify($('#escSlug').value)||'…')}
+$('#escSlug').addEventListener('input',escHint);
+$('#escName').addEventListener('input',()=>{if(!escRow)$('#escSlug').value=slugify($('#escName').value);escHint()});
+$('#escSave').addEventListener('click',async()=>{
+  const slug=slugify($('#escSlug').value),wa=$('#escWa').value.replace(/[^0-9]/g,'');
+  if(!/^[a-z0-9][a-z0-9-]{2,39}$/.test(slug)){$('#escMsg').textContent='La dirección necesita al menos 3 letras o números.';return}
+  if(wa&&!/^[0-9]{6,15}$/.test(wa)){$('#escMsg').textContent='Revisa el WhatsApp: solo números, con prefijo (34…).';return}
+  const first=!escRow;$('#escMsg').textContent='Guardando…';
+  try{const row={owner:me.id,slug,nombre:$('#escName').value.trim()||null,descripcion:$('#escDesc').value.trim()||null,ciudad:$('#escCity').value.trim()||null,whatsapp:wa||null,email:$('#escMail').value.trim()||null,actualizado:new Date().toISOString()};
+    chk(await sb.from('escaparates').upsert(row));escRow=row;fillEsc();
+    if(first){await syncAll(t=>$('#escMsg').textContent=t)}
+    $('#escMsg').textContent='Escaparate guardado.';
+  }catch(er){$('#escMsg').textContent=/duplicate|unique/i.test(er.message||'')?'Esa dirección ya la usa otra persona: prueba otra.':'Error: '+(er.message||er)}
+});
+$('#escCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(shopUrl());toast('Enlace copiado')}catch(e){toast('No se pudo copiar')}});
 
 /* ---------- detalle y textos ---------- */
 function details(i,short){
@@ -412,7 +405,7 @@ function showDet(i){
   <dl class="facts"><dt>Ref.</dt><dd>#${esc(ref(i))}</dd><dt>Categoría</dt><dd>${esc(i.cat)}</dd>${i.brand?`<dt>Marca</dt><dd>${esc(i.brand)}</dd>`:''}<dt>Estado</dt><dd>${esc(i.cond)}</dd>${i.color?`<dt>Color</dt><dd>${esc(i.color)}</dd>`:''}${i.cost!=null?`<dt>Coste</dt><dd>${esc(eur(i.cost))}</dd>`:''}${i.publishedAt?`<dt>Publicado</dt><dd>${esc(new Date(i.publishedAt).toLocaleDateString('es-ES'))}</dd>`:''}${i.dims?`<dt>Medidas</dt><dd>${esc(i.dims)} cm</dd>`:''}${i.weight?`<dt>Peso</dt><dd>${esc(i.weight)} kg</dd>`:''}${i.size?`<dt>Talla</dt><dd>${esc(i.size)}</dd>`:''}${i.loc?`<dt>Guardado en</dt><dd>${esc(i.loc)}</dd>`:''}${i.plats&&i.plats.length?`<dt>Publicado en</dt><dd>${esc(i.plats.join(', '))}</dd>`:''}${i.status==='vendido'?`<dt>Vendido por</dt><dd>${esc(eur(i.sold))}${i.soldOn?' en '+esc(i.soldOn):''}${i.cost!=null&&i.sold!=null?' · beneficio '+esc(eur(i.sold-i.cost)):''}</dd>`:''}</dl>
   ${i.desc?`<p class="desc">${esc(i.desc)}</p>`:''}${i.notes?`<p class="hint">Notas: ${esc(i.notes)}</p>`:''}
   <div class="actions" style="margin-top:10px"><button class="btn" data-dup="1">Duplicar</button><button class="btn" data-pub="1">${i.pub?'Quitar del escaparate':'Mostrar en escaparate'}</button></div>
-  ${eligible(i)&&itemUrl(i)?`<div class="pubbox"><b>Ficha pública</b><p class="hint" style="margin:4px 0 8px"><code>${esc(itemUrl(i))}</code>${ls.get('shop-dirty')==='1'?'<br>Hay cambios sin publicar: publícalos desde Resumen.':''}</p><div class="actions" style="margin:0"><button class="btn" data-copyurl="1">Copiar enlace</button><a class="btn" href="${esc(itemUrl(i))}" target="_blank" rel="noopener">Abrir</a></div></div>`:i.pub?`<p class="hint">Aparecerá en el escaparate cuando esté Listo, Publicado o Reservado.</p>`:''}
+  ${eligible(i)&&escRow?`<div class="pubbox"><b>En tu escaparate</b><p class="hint" style="margin:4px 0 8px"><code>${esc(itemUrl(i))}</code></p><div class="actions" style="margin:0"><button class="btn" data-copyurl="1">Copiar enlace</button><a class="btn" href="${esc(itemUrl(i))}" target="_blank" rel="noopener">Ver</a></div></div>`:eligible(i)?`<div class="pubbox"><b>Escaparate</b><p class="hint" style="margin:4px 0 8px">Para que este producto se vea en internet, crea tu escaparate (solo una vez).</p><button class="btn pri" data-openprof="1">Crear mi escaparate</button></div>`:i.pub?`<p class="hint">Aparecerá en el escaparate cuando esté Listo, Publicado o Reservado.</p>`:''}
   <div class="sec">Publicar</div>
   <p class="hint">1) Copia el texto · 2) Guarda o comparte las fotos · 3) Abre la plataforma, pega y sube las fotos.</p>
   ${(i.photos||[]).length?`<div class="actions" style="margin:0 0 6px"><button class="btn tag" data-share="1">Compartir fotos</button><button class="btn" data-dl="1">Guardar fotos (${i.photos.length})</button></div>`:''}
@@ -421,6 +414,7 @@ function showDet(i){
   $('#det').classList.remove('hide');$('#det').scrollTop=0;
 }
 $('#dBody').addEventListener('click',async e=>{
+  if(e.target.closest('[data-openprof]')){openProf();setTimeout(()=>$('#escName').scrollIntoView({block:'center'}),100);return}
   if(e.target.closest('[data-copyurl]')){try{await navigator.clipboard.writeText(itemUrl(cur));toast('Enlace copiado')}catch(er){toast('No se pudo copiar')}return}
   if(e.target.closest('[data-pub]')){const it=Object.assign({},cur,{pub:!cur.pub});await put(it);showDet(it);toast(it.pub?'Se mostrará en el escaparate':'Quitado del escaparate');return}
   if(e.target.closest('[data-dup]')){const c=JSON.parse(JSON.stringify(cur));const ph=[];for(const p of c.photos||[]){const b=await getPhoto(p);if(b){const id='ph'+uid();await putPhoto(id,b);ph.push(id)}}
@@ -469,9 +463,7 @@ function stats(){
   ${byPl.length?`<div class="sec">Ingresos por plataforma</div><div class="bars">${byPl.map(([p,n])=>`<div class="bar" style="grid-template-columns:7.5em minmax(0,1fr) 4.5em"><span>${esc(p)}</span><i style="width:${n/mxp*100}%"></i><em>${esc(eur(n))}</em></div>`).join('')}</div>`:''}
   ${byCat.length?`<div class="sec">Activos por categoría</div><div class="bars">${byCat.map(([c,n])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${n/mx*100}%"></i><em>${n}</em></div>`).join('')}</div>`:''}
   <div class="sec">Escaparate público</div>
-  <div class="copy"><p class="hint" style="margin:0 0 8px">${items.filter(eligible).length} productos visibles. ${ls.get('shop-pub')?'Última publicación: '+esc(new Date(+ls.get('shop-pub')).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}))+'.':'Aún no publicado.'} ${ls.get('shop-dirty')==='1'?'<b>Hay cambios sin publicar.</b>':''}</p>
-  ${pubBase()?`<p class="hint" style="margin:0 0 8px"><code>${esc(pubBase())}</code></p>`:''}
-  <div class="actions" style="margin:0"><button class="btn pri" data-x="pub">Publicar ahora</button>${pubBase()?`<a class="btn" href="${esc(pubBase())}" target="_blank" rel="noopener">Ver</a><button class="btn" data-x="pubcopy">Copiar enlace</button>`:''}</div><p class="hint" id="pubMsg"></p><p class="hint" style="margin:0">GitHub tarda 1–2 minutos en mostrar los cambios.</p></div>
+  <div class="copy">${escRow?`<p class="hint" style="margin:0 0 8px">${items.filter(eligible).length} productos visibles en <code>${esc(shopUrl())}</code>. Se actualiza solo al guardar cada producto.</p><div class="actions" style="margin:0"><a class="btn pri" href="${esc(shopUrl())}" target="_blank" rel="noopener">Ver</a><button class="btn" data-x="pubcopy">Copiar enlace</button><button class="btn" data-x="resync">Volver a sincronizar todo</button></div><p class="hint" id="pubMsg"></p>`:`<p class="hint" style="margin:0 0 8px">Aún no has creado tu escaparate.</p><button class="btn pri" data-x="mkesc">Crear mi escaparate</button>`}</div>
   <div class="sec">Exportar a otras plataformas</div>
   <p class="hint">Se exportan los productos no vendidos (${act.length}).</p>
   <div class="copy"><div class="h"><b>Shopify</b></div><p class="hint" style="margin:0 0 8px">CSV para Shopify › Productos › Importar. Cada artículo entra como unidad única (stock 1) y en borrador. Las fotos se suben después en Shopify.</p><div class="actions" style="margin:0"><button class="btn pri" data-x="shopify">Descargar</button><button class="btn" data-x="shopify" data-c="1">Copiar</button></div></div>
@@ -484,8 +476,9 @@ function stats(){
 $('#vStats').addEventListener('input',e=>{if(e.target.id==='shopUrl')ls.set('shop',e.target.value.trim())});
 $('#vStats').addEventListener('click',async e=>{
   const x=e.target.closest('[data-x]');if(!x)return;
-  if(x.dataset.x==='pubcopy'){try{await navigator.clipboard.writeText(pubBase());toast('Enlace copiado')}catch(er){toast('No se pudo copiar')}return}
-  if(x.dataset.x==='pub'){x.disabled=true;const m=t=>{const el=$('#pubMsg');if(el)el.textContent=t};try{const n=await publishShop(m);stats();toast(`Escaparate publicado (${n})`)}catch(er){m('No se pudo publicar: '+(er.message||er)+(er.code===401?' · revisa el token':er.code===404?' · revisa usuario/repositorio y permisos del token':''));x.disabled=false}return}
+  if(x.dataset.x==='pubcopy'){try{await navigator.clipboard.writeText(shopUrl());toast('Enlace copiado')}catch(er){toast('No se pudo copiar')}return}
+  if(x.dataset.x==='mkesc'){openProf();setTimeout(()=>$('#escName').scrollIntoView({block:'center'}),100);return}
+  if(x.dataset.x==='resync'){x.disabled=true;await syncAll(t=>{const el=$('#pubMsg');if(el)el.textContent=t});const el=$('#pubMsg');if(el)el.textContent='Escaparate actualizado.';x.disabled=false;return}
   const [name,data]=x.dataset.x==='shopify'?['shopify-productos.csv',shopifyCsv()]:x.dataset.x==='fb'?['facebook-catalogo.csv',fbCsv()]:['inventario.csv','﻿'+csvAll()];
   if(x.dataset.c){try{await navigator.clipboard.writeText(data);toast('Copiado')}catch(er){toast('No se pudo copiar')}}
   else save_(name,new Blob([data],{type:'text/csv;charset=utf-8'}));

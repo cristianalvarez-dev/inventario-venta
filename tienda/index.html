@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Escaparate</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Artículos de segunda mano a la venta: muebles, electrónica, ropa y más.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Escaparate de segunda mano">
+<meta property="og:image" content="https://cristianalvarez-dev.github.io/inventario-venta/icon-512.png">
 <link rel="icon" href="../icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
@@ -35,7 +37,7 @@
 .card h3{font-size:17px;line-height:1.2;margin:0 0 4px}
 .card .mut{font-size:13px}
 .card .badge{position:absolute;top:12px;left:12px}
-.empty{text-align:center;padding:70px 16px;color:var(--mut)}
+.empty{text-align:center;padding:70px 16px;color:var(--mut);grid-column:1/-1}
 .empty h2{color:var(--ink);margin:0 0 6px}
 footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
@@ -44,14 +46,14 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-betw
 <body>
 <header class="hero">
   <div class="wrap">
-    <h1 id="shopName">Escaparate de segunda mano</h1>
+    <h1 id="shopName">Escaparates de segunda mano</h1>
     <p id="shopDesc">Cosas en buen estado que buscan nueva casa.</p>
     <div class="cta" id="cta"></div>
   </div>
   <svg class="deco" viewBox="0 0 360 260" aria-hidden="true"><path d="M60 40 L60 0" stroke="#ffd23f" stroke-width="3"/><path d="M80 60h250a14 14 0 0 1 14 14v112a14 14 0 0 1-14 14H80L20 130z" fill="#ffd23f"/><circle cx="66" cy="130" r="11" fill="#141414"/><text x="215" y="168" text-anchor="middle" font-family="Archivo,Inter,sans-serif" font-weight="800" font-size="112" fill="#1a1600">€</text></svg>
 </header>
 
-<div class="bar"><div class="wrap">
+<div class="bar" id="bar"><div class="wrap">
   <input id="q" type="search" placeholder="Buscar en el escaparate…" aria-label="Buscar">
   <div class="chips" id="cats" role="toolbar" aria-label="Categorías"></div>
 </div></div>
@@ -60,37 +62,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-betw
 
 <footer><div class="wrap"><span class="mut" id="upd"></span><a class="mut" href="../">Gestionar inventario</a></div></footer>
 
-<script>
-{
-const $=s=>document.querySelector(s);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eur=n=>n==null||isNaN(n)?'':Number(n).toLocaleString('es-ES',{maximumFractionDigits:2})+' €';
-let all=[],cat='',q='';
-function render(){
-  const t=q.trim().toLowerCase();
-  const v=all.filter(i=>(!cat||i.cat===cat)&&(!t||[i.title,i.brand,i.color,i.cat,i.desc,i.ref].join(' ').toLowerCase().includes(t)));
-  if(!all.length){$('#grid').innerHTML='<div class="empty"><h2>Pronto habrá artículos</h2><p>Todavía no se ha publicado nada en este escaparate.</p></div>';return}
-  if(!v.length){$('#grid').innerHTML='<p class="empty">Nada coincide con la búsqueda.</p>';return}
-  $('#grid').innerHTML=v.map(i=>`<a class="card" href="p/${encodeURIComponent(i.id)}.html"><div class="im">${i.photos&&i.photos[0]?`<img src="${esc(i.photos[0])}" alt="${esc(i.title)}" loading="lazy">`:''}</div>${i.status==='reservado'?'<span class="badge">Reservado</span>':''}<span class="tagp">${esc(eur(i.price))}</span><div class="bd"><h3>${esc(i.title)}</h3><div class="mut">${esc([i.cond,i.zone].filter(Boolean).join(' · '))}</div></div></a>`).join('');
-}
-fetch('data/catalogo.json?v='+Date.now()).then(r=>r.ok?r.json():null).then(d=>{
-  if(!d){all=[];render();return}
-  const s=d.shop||{};
-  if(s.name){$('#shopName').textContent=s.name;document.title=s.name}
-  if(s.desc)$('#shopDesc').textContent=s.desc+(s.city?' · '+s.city:'');else if(s.city)$('#shopDesc').textContent=s.city;
-  const c=[];
-  if(s.whatsapp)c.push(`<a class="btn wa" href="https://wa.me/${esc(s.whatsapp)}?text=${encodeURIComponent('Hola, he visto tu escaparate')}" target="_blank" rel="noopener">WhatsApp</a>`);
-  if(s.email)c.push(`<a class="btn" href="mailto:${esc(s.email)}">${esc(s.email)}</a>`);
-  $('#cta').innerHTML=c.join('');
-  all=Array.isArray(d.items)?d.items:[];
-  const cs=[...new Set(all.map(i=>i.cat).filter(Boolean))];
-  $('#cats').innerHTML=['',...cs].map(x=>`<button class="chip" data-c="${esc(x)}" aria-pressed="${x===cat}">${esc(x||'Todo')} <span class="mut">${x?all.filter(i=>i.cat===x).length:all.length}</span></button>`).join('');
-  if(d.updated)$('#upd').textContent='Actualizado el '+new Date(d.updated).toLocaleDateString('es-ES');
-  render();
-}).catch(()=>{all=[];render()});
-$('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;document.querySelectorAll('#cats .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
-$('#q').addEventListener('input',e=>{q=e.target.value;render()});
-}
-</script>
+<script src="../config.js"></script>
+<script src="tienda.js"></script>
 </body>
 </html>

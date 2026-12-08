@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Producto en venta</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta property="og:type" content="product">
+<meta property="og:title" content="Artículo de segunda mano en venta">
+<meta property="og:image" content="https://cristianalvarez-dev.github.io/inventario-venta/icon-512.png">
+<link rel="icon" href="../icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<style>
+.top{padding:16px 0}.top a{text-decoration:none;font-weight:600}
+.item{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(18px,4vw,48px);padding-bottom:110px}
+@media(max-width:760px){.item{grid-template-columns:minmax(0,1fr)}}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:20px}
+.gal img{flex:none;width:100%;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:center;border-radius:20px;background:var(--line)}
+.info h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:6px 0 14px}
+.info .tagp{font-size:30px;padding:12px 18px 12px 30px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:22px 0;font-size:15px}
+dt{color:var(--mut)}dd{margin:0}
+.desc{white-space:pre-wrap;font-size:17px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.contact{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.contact .btn{flex:1;max-width:320px}
+.n{font-size:13px;margin-top:8px}
+.empty{text-align:center;padding:70px 16px;color:var(--mut)}
+</style>
+</head>
+<body>
+<nav class="wrap top"><a id="back" href="./">← Ver todo el escaparate</a></nav>
+<main class="wrap" id="main"><p class="empty">Cargando…</p></main>
+<div class="contact" id="contact" hidden></div>
+<script src="../config.js"></script>
+<script src="tienda.js"></script>
+</body>
+</html>
