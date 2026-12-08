@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>A venta indiscreta</title>
+<meta name="description" content="Escaparate de trebellos e útiles de segunda oportunidade">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Escaparate de segunda mano">
+<meta property="og:title" content="A venta indiscreta">
+<meta property="og:description" content="Escaparate de trebellos e útiles de segunda oportunidade">
+<meta property="og:url" content="https://cristianalvarez-dev.github.io/inventario-venta/tienda/e/a-venta-indiscreta.html">
+<link rel="canonical" href="https://cristianalvarez-dev.github.io/inventario-venta/tienda/e/a-venta-indiscreta.html">
+<meta property="og:locale" content="es_ES">
+<link rel="icon" href="../../icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../estilo.css">
+<style>
+.hero{background:var(--ink);color:var(--bg);padding:clamp(36px,6vw,72px) 0 clamp(28px,4vw,48px);position:relative;overflow:hidden}
+.hero h1{font-size:clamp(34px,6vw,56px);line-height:1.02;margin:0 0 10px;max-width:14ch}
+.hero p{margin:0 0 18px;max-width:58ch;opacity:.85;font-size:17px}
+.hero .cta{display:flex;flex-wrap:wrap;gap:10px}
+.hero .btn{border-color:rgba(255,255,255,.25);background:transparent;color:inherit}
+.hero .btn.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+.hero svg.deco{position:absolute;right:-30px;top:20px;width:min(360px,48vw);opacity:.95;pointer-events:none}
+.hero .wrap{position:relative;z-index:1}
+@media(max-width:700px){.hero svg.deco{display:none}}
+.bar{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar input{flex:1 1 220px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;scrollbar-width:none}
+.chip{flex:none;height:38px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);font:600 14px Inter,sans-serif;cursor:pointer;color:inherit}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:clamp(12px,2vw,22px);padding:22px 0 60px}
+.card{display:block;text-decoration:none;background:var(--card);border-radius:18px;overflow:hidden;position:relative;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.card .im{aspect-ratio:1/1;background:var(--line);overflow:hidden}
+.card .im img{width:100%;height:100%;object-fit:cover}
+.card .mut s{color:var(--mut)}
+.card .tagp{position:absolute;top:12px;right:12px}
+.card .bd{padding:12px 14px 14px}
+.card h3{font-size:17px;line-height:1.2;margin:0 0 4px}
+.card .mut{font-size:13px}
+.card .badge{position:absolute;top:12px;left:12px}
+.empty{text-align:center;padding:70px 16px;color:var(--mut);grid-column:1/-1}
+.empty h2{color:var(--ink);margin:0 0 6px}
+footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+</style>
+</head>
+<body data-u="a-venta-indiscreta">
+<header class="hero">
+  <div class="wrap">
+    <h1 id="shopName">Escaparates de segunda mano</h1>
+    <p id="shopDesc">Cosas en buen estado que buscan nueva casa.</p>
+    <p id="shopInfo" hidden style="font-size:15px;max-width:60ch;background:rgba(255,255,255,.08);padding:10px 14px;border-radius:12px;white-space:pre-wrap"></p>
+    <div class="cta" id="cta"></div>
+  </div>
+  <svg class="deco" viewBox="0 0 360 260" aria-hidden="true"><path d="M60 40 L60 0" stroke="#ffd23f" stroke-width="3"/><path d="M80 60h250a14 14 0 0 1 14 14v112a14 14 0 0 1-14 14H80L20 130z" fill="#ffd23f"/><circle cx="66" cy="130" r="11" fill="#141414"/><text x="215" y="168" text-anchor="middle" font-family="Archivo,Inter,sans-serif" font-weight="800" font-size="112" fill="#1a1600">€</text></svg>
+</header>
+
+<div class="bar" id="bar"><div class="wrap">
+  <input id="q" type="search" placeholder="Buscar en el escaparate…" aria-label="Buscar">
+  <select id="ord" aria-label="Ordenar" style="height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 10px;font-size:15px;color:inherit"><option value="rec">Más recientes</option><option value="pa">Precio: de menor a mayor</option><option value="pd">Precio: de mayor a menor</option></select>
+  <div class="chips" id="cats" role="toolbar" aria-label="Categorías"></div>
+</div></div>
+
+<main class="wrap"><div class="grid" id="grid"><p class="empty">Cargando…</p></div></main>
+
+<footer><div class="wrap"><span class="mut" id="upd"></span><a class="mut" href="../../">Gestionar inventario</a></div></footer>
+
+<script src="../../config.js"></script>
+<script src="../tienda.js"></script>
+</body>
+</html>
