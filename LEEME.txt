@@ -14,6 +14,10 @@ DATOS
 - Haz copias en Ajustes > Exportar copia (incluye fotos). Sirven para pasar los datos a otro dispositivo.
 
 RELLENAR CON IA
-- Necesita una clave de la API de Anthropic: console.anthropic.com > API Keys (pago por uso, con saldo previo).
-- Pégala en Ajustes (icono de engranaje). Se guarda solo en ese dispositivo.
-- Necesita conexión a internet. El resto de la app funciona sin conexión.
+- Ajustes > Rellenar con IA: elige servicio y pega su clave. Opciones gratis con límites: Google Gemini (aistudio.google.com/apikey), OpenRouter (openrouter.ai/keys, modelo "openrouter/free"), Groq (console.groq.com/keys). De pago: Claude. También vale Ollama u otro compatible con OpenAI.
+- "Ver modelos" lista los disponibles y "Probar" comprueba la conexión. El modelo debe aceptar imágenes.
+
+ESCAPARATE PÚBLICO
+- Ajustes > Escaparate público: nombre, WhatsApp, usuario/repositorio de GitHub y un token fine-grained (solo este repositorio, Contents: Read and write).
+- En cada producto marca "Mostrar en mi escaparate" (y pega los enlaces de sus anuncios).
+- Resumen > Publicar ahora. La web queda en https://USUARIO.github.io/REPOSITORIO/tienda/ y cada producto tiene su enlace.
